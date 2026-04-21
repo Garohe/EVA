@@ -70,26 +70,26 @@ export default function Calificaciones() {
   return (
     <div className="flex min-h-screen">
       <Sidebar />
-      <main className="flex-1 p-6 bg-gray-50">
+      <main className="flex-1 p-6" style={{ background: '#faf7f6' }}>
         <h2 className="text-xl font-bold text-gray-800 mb-6">Captura de Calificaciones</h2>
 
         <div className="bg-white rounded-xl shadow-sm p-5 mb-6">
           <h3 className="text-sm font-semibold text-gray-700 mb-4">Nueva Calificación</h3>
           <form onSubmit={guardar} className="grid grid-cols-2 gap-3">
             <select value={alumnoSel} onChange={e => setAlumnoSel(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B3A2A]">
               <option value="">Selecciona alumno</option>
               {alumnos.map(a => <option key={a.id_alumno} value={a.id_alumno}>{a.nombre} {a.apellido}</option>)}
             </select>
 
             <select value={materiaSel} onChange={e => setMateriaSel(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B3A2A]">
               <option value="">Selecciona materia</option>
               {materias.map(m => <option key={m.id_materia} value={m.id_materia}>{m.nombre_materia}</option>)}
             </select>
 
             <select value={periodo} onChange={e => setPeriodo(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B3A2A]">
               {periodos.map(p => <option key={p} value={p}>{p}</option>)}
             </select>
 
@@ -97,14 +97,14 @@ export default function Calificaciones() {
               placeholder="Calificación (0-10)"
               value={calificacion}
               onChange={e => setCalificacion(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B3A2A]"
             />
 
             {error && <p className="col-span-2 text-red-500 text-xs">{error}</p>}
             {mensaje && <p className="col-span-2 text-green-600 text-xs">{mensaje}</p>}
 
             <button type="submit"
-              className="col-span-2 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-medium transition">
+              className="col-span-2 bg-[#8B3A2A] hover:bg-[#6B2D1F] text-white py-2 rounded-lg text-sm font-medium transition">
               Guardar Calificación
             </button>
           </form>

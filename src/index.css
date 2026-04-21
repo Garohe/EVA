@@ -8,5 +8,13 @@
 
 body {
   font-family: 'Segoe UI', system-ui, sans-serif;
-  background-color: #f1f5f9;
+  background-color: #faf7f6;
+}
+
+:root {
+  --brick: #8B3A2A;
+  --brick-dark: #6B2D1F;
+  --brick-hover: #7A3324;
+  --brick-light: #fdf2f0;
+  --brick-border: #e8c5be;
 }

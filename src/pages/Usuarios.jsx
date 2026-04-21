@@ -10,7 +10,7 @@ const validarCorreo = (correo) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)
 const Badge = ({ texto }) => {
   const colores = {
     'Administrador': 'bg-purple-100 text-purple-700',
-    'Docente': 'bg-blue-100 text-blue-700',
+    'Docente': 'bg-[#fdf2f0] text-[#8B3A2A]',
     'Estudiante': 'bg-green-100 text-green-700',
     'Padre/Tutor': 'bg-orange-100 text-orange-700',
   }
@@ -105,7 +105,7 @@ export default function Usuarios() {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen" style={{ background: '#faf7f6' }}>
       <Sidebar />
       <main className="flex-1 p-6">
         {/* Header */}
@@ -116,7 +116,7 @@ export default function Usuarios() {
           </div>
           <button
             onClick={abrirNuevo}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-blue-200"
+            className="flex items-center gap-2 bg-[#8B3A2A] hover:bg-[#6B2D1F] text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-red-900/10"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -149,7 +149,7 @@ export default function Usuarios() {
                 placeholder="Buscar usuario..."
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-full focus:outline-none focus:ring-2 focus:ring-red-800"
               />
             </div>
             <span className="text-sm text-gray-400">{usuariosFiltrados.length} usuarios</span>
@@ -177,7 +177,7 @@ export default function Usuarios() {
                     <td className="px-5 py-3"><Badge texto={u.rol?.nombre_rol} /></td>
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
-                        <button onClick={() => abrirEditar(u)} className="text-blue-600 hover:text-blue-800 font-medium text-xs transition">Editar</button>
+                        <button onClick={() => abrirEditar(u)} className="hover:underline" style={{ color: '#8B3A2A' }} font-medium text-xs transition">Editar</button>
                         <button onClick={() => eliminar(u.id_usuario)} className="text-red-500 hover:text-red-700 font-medium text-xs transition">Eliminar</button>
                       </div>
                     </td>
@@ -207,12 +207,12 @@ export default function Usuarios() {
                     <label className="block text-xs font-semibold text-gray-500 mb-1">ID / N° Control *</label>
                     <input type="number" value={form.id_usuario} onChange={e => setForm({...form, id_usuario: e.target.value})}
                       disabled={editando} placeholder="Ej: 1002"
-                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50" />
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-800 disabled:bg-gray-50" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1">Rol *</label>
                     <select value={form.id_rol} onChange={e => setForm({...form, id_rol: e.target.value})}
-                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-800 bg-white">
                       <option value="">Selecciona rol</option>
                       {roles.map(r => <option key={r.id_rol} value={r.id_rol}>{r.nombre_rol}</option>)}
                     </select>
@@ -224,13 +224,13 @@ export default function Usuarios() {
                     <label className="block text-xs font-semibold text-gray-500 mb-1">Nombre *</label>
                     <input type="text" value={form.nombre} onChange={e => setForm({...form, nombre: e.target.value})}
                       placeholder="Nombre(s)"
-                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-800" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1">Apellido *</label>
                     <input type="text" value={form.apellido} onChange={e => setForm({...form, apellido: e.target.value})}
                       placeholder="Apellido(s)"
-                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-800" />
                   </div>
                 </div>
 
@@ -238,7 +238,7 @@ export default function Usuarios() {
                   <label className="block text-xs font-semibold text-gray-500 mb-1">Correo Institucional *</label>
                   <input type="email" value={form.correo} onChange={e => setForm({...form, correo: e.target.value})}
                     placeholder="usuario@est34.edu.mx"
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-800" />
                 </div>
 
                 <div>
@@ -249,7 +249,7 @@ export default function Usuarios() {
                     <input type={mostrarPass ? 'text' : 'password'} value={form.contrasena}
                       onChange={e => setForm({...form, contrasena: e.target.value})}
                       placeholder="Mín. 8 chars, mayúscula, minúscula y número"
-                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-red-800" />
                     <button type="button" onClick={() => setMostrarPass(!mostrarPass)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                       {mostrarPass
@@ -266,7 +266,7 @@ export default function Usuarios() {
 
                 <div className="flex gap-3 pt-1">
                   <button type="submit" disabled={cargando}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-sm font-semibold transition disabled:opacity-50">
+                    className="flex-1 bg-[#8B3A2A] hover:bg-[#6B2D1F] text-white py-2.5 rounded-xl text-sm font-semibold transition disabled:opacity-50">
                     {cargando ? 'Guardando...' : editando ? 'Actualizar' : 'Crear Usuario'}
                   </button>
                   <button type="button" onClick={() => setModal(false)}

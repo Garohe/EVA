@@ -51,35 +51,24 @@ export default function Login() {
   }
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center relative"
-      style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #1a56a0 100%)',
-      }}
-    >
-      {/* Decoración de fondo */}
+    <div className="min-h-screen flex items-center justify-center relative" style={{ background: 'linear-gradient(135deg, #2C1810 0%, #6B2D1F 50%, #8B3A2A 100%)' }}>
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-blue-400/10 blur-3xl" />
-        <div className="absolute top-1/2 left-1/4 w-64 h-64 rounded-full bg-indigo-500/5 blur-2xl" />
+        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full blur-3xl" style={{ background: 'rgba(139,58,42,0.2)' }} />
+        <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full blur-3xl" style={{ background: 'rgba(196,91,72,0.15)' }} />
       </div>
 
       <div className="relative w-full max-w-sm mx-4">
-        {/* Card */}
         <div className="bg-white rounded-2xl shadow-2xl px-10 py-10">
-
-          {/* Header */}
           <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-[#1a2744] rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg">
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg" style={{ background: '#8B3A2A' }}>
               <span className="text-white font-black text-base tracking-tight">EST</span>
             </div>
-            <h1 className="text-[#1a2744] text-2xl font-black tracking-tight uppercase">
+            <h1 className="text-2xl font-black tracking-tight uppercase" style={{ color: '#6B2D1F' }}>
               Escuela Secundaria Técnica
             </h1>
             <p className="text-gray-400 text-sm mt-1 font-medium">No. 34 — Gestión Académica</p>
           </div>
 
-          {/* Form */}
           <form onSubmit={handleLogin} className="flex flex-col gap-5">
             <div>
               <label className="block text-xs font-bold text-gray-600 mb-1.5 uppercase tracking-wide">
@@ -91,7 +80,10 @@ export default function Login() {
                 value={numeroControl}
                 onChange={(e) => setNumeroControl(e.target.value)}
                 disabled={bloqueado}
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50 transition"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-300 focus:outline-none transition disabled:bg-gray-50"
+                style={{ '--tw-ring-color': '#8B3A2A' }}
+                onFocus={e => e.target.style.borderColor = '#8B3A2A'}
+                onBlur={e => e.target.style.borderColor = '#e5e7eb'}
                 required
               />
             </div>
@@ -107,7 +99,9 @@ export default function Login() {
                   value={contrasena}
                   onChange={(e) => setContrasena(e.target.value)}
                   disabled={bloqueado}
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 pr-11 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50 transition"
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 pr-11 text-sm text-gray-800 placeholder-gray-300 focus:outline-none transition disabled:bg-gray-50"
+                  onFocus={e => e.target.style.borderColor = '#8B3A2A'}
+                  onBlur={e => e.target.style.borderColor = '#e5e7eb'}
                   required
                 />
                 <button
@@ -124,7 +118,7 @@ export default function Login() {
             </div>
 
             {error && (
-              <div className="bg-red-50 border border-red-100 rounded-xl px-4 py-3 text-red-600 text-xs leading-relaxed">
+              <div className="rounded-xl px-4 py-3 text-xs leading-relaxed" style={{ background: '#fdf2f0', border: '1px solid #e8c5be', color: '#8B3A2A' }}>
                 {error}
               </div>
             )}
@@ -132,7 +126,10 @@ export default function Login() {
             <button
               type="submit"
               disabled={cargando || bloqueado}
-              className="w-full bg-[#1a56a0] hover:bg-[#154d96] text-white font-bold py-3.5 rounded-xl text-sm tracking-widest uppercase transition shadow-lg shadow-blue-900/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-1"
+              className="w-full text-white font-bold py-3.5 rounded-xl text-sm tracking-widest uppercase transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-1"
+              style={{ background: cargando || bloqueado ? '#c4a09a' : '#8B3A2A' }}
+              onMouseEnter={e => { if (!cargando && !bloqueado) e.target.style.background = '#6B2D1F' }}
+              onMouseLeave={e => { if (!cargando && !bloqueado) e.target.style.background = '#8B3A2A' }}
             >
               {cargando && (
                 <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
@@ -144,7 +141,7 @@ export default function Login() {
             </button>
 
             <div className="flex items-center justify-between pt-1">
-              <button type="button" className="text-xs text-blue-500 hover:text-blue-700 hover:underline transition">
+              <button type="button" className="text-xs hover:underline transition" style={{ color: '#8B3A2A' }}>
                 ¿Olvidaste tu contraseña?
               </button>
               {intentos > 0 && !bloqueado && (
@@ -155,7 +152,7 @@ export default function Login() {
         </div>
 
         <p className="text-center text-white/30 text-xs mt-5">
-          © 2024 Escuela Secundaria Técnica No. 34
+          © 2025 Escuela Secundaria Técnica No. 34
         </p>
       </div>
     </div>

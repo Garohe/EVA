@@ -76,7 +76,7 @@ export default function Asistencia() {
   const pct = alumnos.length > 0 ? ((presentes / alumnos.length) * 100).toFixed(0) : 0
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen" style={{ background: '#faf7f6' }}>
       <Sidebar />
       <main className="flex-1 p-6">
         <div className="flex items-center justify-between mb-6">
@@ -85,7 +85,7 @@ export default function Asistencia() {
             <p className="text-gray-500 text-sm mt-0.5">Registro diario de asistencia</p>
           </div>
           <button onClick={guardar} disabled={guardando || alumnos.length === 0}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition disabled:opacity-50 shadow-sm shadow-blue-200">
+            className="flex items-center gap-2 bg-[#8B3A2A] hover:bg-[#6B2D1F] text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition disabled:opacity-50 shadow-sm shadow-red-900/10">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
             {guardando ? 'Guardando...' : 'Guardar Asistencia'}
           </button>
@@ -96,12 +96,12 @@ export default function Asistencia() {
           <div>
             <label className="block text-xs font-semibold text-gray-500 mb-1">Fecha</label>
             <input type="date" value={fecha} onChange={e => setFecha(e.target.value)}
-              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B3A2A]" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-500 mb-1">Grupo</label>
             <select value={grupSel} onChange={e => handleGrupo(e.target.value)}
-              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white min-w-[160px]">
+              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B3A2A] bg-white min-w-[160px]">
               <option value="">Todos los grupos</option>
               {grupos.map(g => <option key={g.id_grupo} value={g.id_grupo}>{g.nombre_grupo}</option>)}
             </select>
@@ -142,8 +142,8 @@ export default function Asistencia() {
               <div><p className="text-xs text-gray-500">Ausentes</p><p className="text-sm font-semibold text-gray-700">{100 - Number(pct)}%</p></div>
             </div>
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-                <span className="text-blue-600 font-bold text-sm">{alumnos.length}</span>
+              <div className="w-10 h-10 rounded-full bg-[#fdf2f0] flex items-center justify-center">
+                <span className="text-[#8B3A2A] font-bold text-sm">{alumnos.length}</span>
               </div>
               <div><p className="text-xs text-gray-500">Total alumnos</p><p className="text-sm font-semibold text-gray-700">en lista</p></div>
             </div>

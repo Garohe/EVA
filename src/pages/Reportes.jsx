@@ -57,7 +57,7 @@ export default function Reportes() {
   return (
     <div className="flex min-h-screen">
       <Sidebar />
-      <main className="flex-1 p-6 bg-gray-50">
+      <main className="flex-1 p-6" style={{ background: '#faf7f6' }}>
         <h2 className="text-xl font-bold text-gray-800 mb-6">Reportes</h2>
 
         {cargando ? (

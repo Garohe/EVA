@@ -7,15 +7,13 @@ import {
 } from 'recharts'
 import Sidebar from '../components/Sidebar'
 
-const COLORS = ['#2563eb', '#ef4444', '#f59e0b']
+const COLORS = ['#8B3A2A', '#e8c5be', '#f59e0b']
 
-const StatCard = ({ titulo, valor, subtitulo, color }) => (
-  <div className={`bg-white rounded-2xl shadow-sm border border-gray-100 p-5 border-l-4 ${color}`}>
-    <div>
-      <p className="text-sm text-gray-500">{titulo}</p>
-      <p className="text-3xl font-bold text-gray-800 mt-1">{valor}</p>
-      {subtitulo && <p className="text-xs text-gray-400 mt-0.5">{subtitulo}</p>}
-    </div>
+const StatCard = ({ titulo, valor, subtitulo, borderColor }) => (
+  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5" style={{ borderLeft: `4px solid ${borderColor}` }}>
+    <p className="text-sm text-gray-500">{titulo}</p>
+    <p className="text-3xl font-bold text-gray-800 mt-1">{valor}</p>
+    {subtitulo && <p className="text-xs text-gray-400 mt-0.5">{subtitulo}</p>}
   </div>
 )
 
@@ -83,21 +81,21 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen" style={{ background: '#faf7f6' }}>
       <Sidebar />
       <main className="flex-1 p-6 overflow-auto">
         {/* Header */}
         <div className="mb-6">
           <h2 className="text-2xl font-bold text-gray-800">Panel Principal</h2>
           <p className="text-gray-500 text-sm mt-0.5">
-            Bienvenido, <span className="font-semibold text-blue-600">{usuario?.nombre} {usuario?.apellido}</span> — {usuario?.rol?.nombre_rol}
+            Bienvenido, <span className="font-semibold" style={{ color: '#8B3A2A' }}>{usuario?.nombre} {usuario?.apellido}</span> — {usuario?.rol?.nombre_rol}
           </p>
         </div>
 
         {cargando ? (
           <div className="flex items-center justify-center h-64">
             <div className="flex flex-col items-center gap-3">
-              <svg className="animate-spin w-8 h-8 text-blue-500" fill="none" viewBox="0 0 24 24">
+              <svg className="animate-spin w-8 h-8 text-red-800" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
@@ -109,13 +107,13 @@ export default function Dashboard() {
             {/* Stats */}
             <div className="grid grid-cols-4 gap-4 mb-6">
               <StatCard titulo="Total Alumnos" valor={stats.totalAlumnos.toLocaleString()}
-                subtitulo="inscritos" color="border-blue-500" />
+                subtitulo="inscritos" borderColor="#8B3A2A" />
               <StatCard titulo="Docentes" valor={stats.totalDocentes}
-                subtitulo="activos" color="border-indigo-500" />
+                subtitulo="activos" borderColor="#C45B48" />
               <StatCard titulo="En Riesgo" valor={stats.enRiesgo}
-                subtitulo="requieren atención" color="border-red-500" />
+                subtitulo="requieren atención" borderColor="#e8c5be" />
               <StatCard titulo="Tasa Reprobación" valor={`${stats.tasaReprobacion}%`}
-                subtitulo="del total" color="border-amber-500" />
+                subtitulo="del total" borderColor="#f59e0b" />
             </div>
 
             {/* Gráficas */}
@@ -128,7 +126,7 @@ export default function Dashboard() {
                       <XAxis dataKey="name" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                       <YAxis domain={[0, 10]} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                       <Tooltip cursor={{ fill: '#f1f5f9' }} />
-                      <Bar dataKey="promedio" fill="#2563eb" radius={[6, 6, 0, 0]} name="Promedio" />
+                      <Bar dataKey="promedio" fill="#8B3A2A" radius={[6, 6, 0, 0]} name="Promedio" />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (
@@ -183,7 +181,7 @@ export default function Dashboard() {
                         </td>
                         <td className="px-5 py-3 text-gray-500">{a.fecha_detectado}</td>
                         <td className="px-5 py-3">
-                          <button className="text-blue-600 hover:text-blue-800 font-medium text-xs transition">Ver detalle</button>
+                          <button className="font-medium text-xs transition hover:underline" style={{ color: '#8B3A2A' }}>Ver detalle</button>
                         </td>
                       </tr>
                     ))}
