@@ -1,20 +1,413 @@
 @import "tailwindcss";
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+/* ── Tokens institucionales ───────────────────────────── */
+:root {
+  --verde-oscuro:  #1B4332;
+  --verde-medio:   #2D6A4F;
+  --verde-claro:   #40916C;
+  --dorado:        #C9963B;
+  --dorado-claro:  #E8C76C;
+  --dorado-hover:  #B07D28;
+  --dorado-bg:     rgba(201,150,59,0.10);
+  --crema:         #FDFAF5;
+  --crema-borde:   #EDE8D5;
+  --blanco:        #FFFFFF;
+  --texto-1:       #1A2421;
+  --texto-2:       #4A5568;
+  --texto-3:       #8E9BB0;
+  --sombra-sm:     0 2px 10px rgba(27,67,50,0.07);
+  --sombra-md:     0 4px 20px rgba(27,67,50,0.11);
+  --sombra-lg:     0 8px 32px rgba(27,67,50,0.16);
 }
+
+/* ── Reset base ───────────────────────────────────────── */
+* { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-  font-family: 'Segoe UI', system-ui, sans-serif;
-  background-color: #faf7f6;
+  font-family: 'Lato', 'Segoe UI', system-ui, sans-serif;
+  background-color: var(--crema);
+  color: var(--texto-1);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 
-:root {
-  --brick: #8B3A2A;
-  --brick-dark: #6B2D1F;
-  --brick-hover: #7A3324;
-  --brick-light: #fdf2f0;
-  --brick-border: #e8c5be;
+/* ── Tipografía institucional ─────────────────────────── */
+.font-display {
+  font-family: 'Playfair Display', Georgia, serif;
 }
+
+h1, h2 {
+  font-family: 'Playfair Display', Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+/* ── Patrón textil oaxaqueño ──────────────────────────── */
+.patron-textil {
+  background-image:
+    repeating-linear-gradient( 60deg, rgba(201,150,59,0.045) 0, rgba(201,150,59,0.045) 1px, transparent 0, transparent 50%),
+    repeating-linear-gradient(120deg, rgba(201,150,59,0.045) 0, rgba(201,150,59,0.045) 1px, transparent 0, transparent 50%),
+    linear-gradient(150deg, var(--verde-oscuro) 0%, #152d22 100%);
+  background-size: 22px 38px, 22px 38px, 100% 100%;
+}
+
+/* ── Tarjetas ─────────────────────────────────────────── */
+.card {
+  background: var(--blanco);
+  border-radius: 16px;
+  border: 1px solid var(--crema-borde);
+  box-shadow: var(--sombra-sm);
+  transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
+}
+.card:hover {
+  box-shadow: var(--sombra-md);
+  transform: translateY(-2px);
+  border-color: rgba(201,150,59,0.22);
+}
+
+/* ── Botón primario ───────────────────────────────────── */
+.btn-primario {
+  background: var(--verde-oscuro);
+  color: var(--blanco);
+  border-radius: 12px;
+  font-weight: 700;
+  font-family: 'Lato', sans-serif;
+  letter-spacing: 0.02em;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+  box-shadow: 0 2px 8px rgba(27,67,50,0.25);
+}
+.btn-primario:hover:not(:disabled) {
+  background: var(--dorado);
+  box-shadow: 0 4px 14px rgba(201,150,59,0.35);
+}
+.btn-primario:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── Botón secundario ─────────────────────────────────── */
+.btn-secundario {
+  background: transparent;
+  color: var(--texto-2);
+  border: 1px solid var(--crema-borde);
+  border-radius: 12px;
+  font-weight: 600;
+  transition: background 0.3s ease, border-color 0.3s ease;
+}
+.btn-secundario:hover {
+  background: var(--crema);
+  border-color: var(--dorado);
+  color: var(--dorado);
+}
+
+/* ── Inputs ───────────────────────────────────────────── */
+.input-institucional {
+  border: 1.5px solid var(--crema-borde);
+  border-radius: 10px;
+  background: var(--blanco);
+  color: var(--texto-1);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  font-family: 'Lato', sans-serif;
+}
+.input-institucional:focus {
+  outline: none;
+  border-color: var(--verde-medio);
+  box-shadow: 0 0 0 3px rgba(45,106,79,0.10);
+}
+
+/* ── Insignia de rol/grupo ────────────────────────────── */
+.badge-dorado {
+  background: var(--dorado-bg);
+  color: var(--dorado-hover);
+  border: 1px solid rgba(201,150,59,0.25);
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 10px;
+}
+
+/* ── Línea decorativa dorada ──────────────────────────── */
+.linea-dorada {
+  display: inline-block;
+  width: 36px;
+  height: 3px;
+  background: var(--dorado);
+  border-radius: 2px;
+}
+
+/* ── Tabla institucional ──────────────────────────────── */
+.tabla-institucional thead {
+  background: var(--crema);
+  font-family: 'Lato', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--texto-2);
+}
+.tabla-institucional tbody tr {
+  transition: background 0.2s ease;
+}
+.tabla-institucional tbody tr:hover {
+  background: rgba(253,250,245,0.9);
+}
+.tabla-institucional tbody td {
+  border-bottom: 1px solid var(--crema-borde);
+}
+
+/* ── Animaciones ──────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeInLeft {
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.anim-fade-in     { animation: fadeIn    0.55s ease both; }
+.anim-fade-in-up  { animation: fadeInUp  0.55s ease both; }
+.anim-fade-in-left{ animation: fadeInLeft 0.45s ease both; }
+
+.anim-delay-1 { animation-delay: 0.08s; }
+.anim-delay-2 { animation-delay: 0.16s; }
+.anim-delay-3 { animation-delay: 0.24s; }
+.anim-delay-4 { animation-delay: 0.32s; }
+
+/* ── Spinner ──────────────────────────────────────────── */
+.spinner {
+  width: 32px; height: 32px;
+  border: 3px solid var(--crema-borde);
+  border-top-color: var(--verde-medio);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Scroll suave ─────────────────────────────────────── */
+html { scroll-behavior: smooth; }
+
+/* ── Topbar ───────────────────────────────────────────── */
+.topbar-eva {
+  height: 64px;
+  background: white;
+  border-bottom: 1px solid var(--crema-borde);
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  box-shadow: 0 1px 6px rgba(27,67,50,0.05);
+  flex-shrink: 0;
+}
+
+/* ── Hero de página ───────────────────────────────────── */
+.page-hero {
+  background: var(--verde-oscuro);
+  border-radius: 16px;
+  padding: 28px 32px;
+  color: white;
+  position: relative;
+  overflow: hidden;
+}
+.page-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(60deg, rgba(201,150,59,0.045) 0, rgba(201,150,59,0.045) 1px, transparent 0, transparent 50%),
+    repeating-linear-gradient(120deg, rgba(201,150,59,0.045) 0, rgba(201,150,59,0.045) 1px, transparent 0, transparent 50%);
+  background-size: 22px 38px, 22px 38px;
+  pointer-events: none;
+}
+.page-hero > * { position: relative; z-index: 1; }
+
+/* ── Breadcrumb ────────────────────────────────────────── */
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-family: 'Lato', sans-serif;
+}
+
+/* ── Avatar con iniciales ────────────────────────────── */
+.avatar-iniciales {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-family: 'Lato', sans-serif;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+.avatar-iniciales-sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-family: 'Lato', sans-serif;
+  font-size: 0.7rem;
+  flex-shrink: 0;
+}
+
+/* ── Badges de estado ────────────────────────────────── */
+.badge-activo {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: 'Lato', sans-serif;
+  letter-spacing: 0.03em;
+}
+.badge-inactivo {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: 'Lato', sans-serif;
+}
+.badge-grado {
+  background: var(--dorado-bg);
+  color: var(--dorado-hover);
+  border: 1px solid rgba(201,150,59,0.3);
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  font-family: 'Lato', sans-serif;
+  white-space: nowrap;
+}
+
+/* ── Radio asistencia ────────────────────────────────── */
+.radio-att {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--crema-borde);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  margin: 0 auto;
+  background: white;
+}
+.radio-att:hover { border-color: #94a3b8; background: #f8fafc; }
+.radio-att.presente  { background: var(--verde-medio); border-color: var(--verde-medio); }
+.radio-att.retardo   { background: var(--dorado); border-color: var(--dorado); }
+.radio-att.falta     { background: #ef4444; border-color: #ef4444; }
+
+/* ── Paginación ──────────────────────────────────────── */
+.paginacion {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.paginacion button {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: all 0.18s ease;
+  border: 1px solid var(--crema-borde);
+  background: white;
+  color: var(--texto-2);
+  font-family: 'Lato', sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.paginacion button:hover:not(:disabled) { background: var(--crema); border-color: var(--dorado); color: var(--dorado-hover); }
+.paginacion button.activa { background: var(--verde-oscuro) !important; color: white !important; border-color: var(--verde-oscuro) !important; }
+.paginacion button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Hero action buttons ─────────────────────────────── */
+.btn-hero-outline {
+  background: rgba(255,255,255,0.12);
+  color: white;
+  border: 1px solid rgba(255,255,255,0.28);
+  border-radius: 10px;
+  font-weight: 700;
+  font-family: 'Lato', sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  padding: 10px 18px;
+  transition: background 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.btn-hero-outline:hover { background: rgba(255,255,255,0.2); }
+
+.btn-hero-gold {
+  background: var(--dorado);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  font-family: 'Lato', sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  padding: 10px 18px;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(201,150,59,0.38);
+}
+.btn-hero-gold:hover { background: var(--dorado-hover); box-shadow: 0 4px 14px rgba(201,150,59,0.45); }
+
+/* ── Stat card hero (dark) ───────────────────────────── */
+.stat-card-dark {
+  background: var(--verde-medio);
+  border-radius: 14px;
+  color: white;
+}
+
+/* ── Tabla nueva (sin hover card) ────────────────────── */
+.tabla-nueva thead {
+  background: var(--crema);
+  font-family: 'Lato', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--texto-3);
+}
+.tabla-nueva tbody tr {
+  transition: background 0.15s ease;
+  border-bottom: 1px solid var(--crema-borde);
+}
+.tabla-nueva tbody tr:hover { background: rgba(253,250,245,0.9); }
+.tabla-nueva tbody tr:last-child { border-bottom: none; }
