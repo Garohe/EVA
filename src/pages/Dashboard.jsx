@@ -223,7 +223,7 @@ export default function Dashboard() {
           display: flex;
           align-items: center;
           justify-content: center;
-          color: white;
+          color: black;
           font-size: 0.7rem;
           font-weight: 900;
           flex-shrink: 0;

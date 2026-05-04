@@ -7,6 +7,7 @@ import Asistencia from './pages/Asistencia'
 import Calificaciones from './pages/Calificaciones'
 import Reportes from './pages/Reportes'
 import Usuarios from './pages/Usuarios'
+import IA from './pages/IA'
 
 function RutaProtegida({ children, soloAdmin }) {
   const { usuario, esAdmin } = useAuth()
@@ -25,6 +26,7 @@ function AppRoutes() {
       <Route path="/calificaciones" element={<RutaProtegida><Calificaciones /></RutaProtegida>} />
       <Route path="/reportes" element={<RutaProtegida><Reportes /></RutaProtegida>} />
       <Route path="/usuarios" element={<RutaProtegida soloAdmin><Usuarios /></RutaProtegida>} />
+      <Route path="/ia" element={<RutaProtegida><IA /></RutaProtegida>} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   )
