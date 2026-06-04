@@ -8,6 +8,7 @@ const inputFocus = { borderColor: 'var(--verde-medio)', boxShadow: '0 0 0 3px rg
 const inputBlur  = { borderColor: '#e2ddd6', boxShadow: 'none' }
 
 export default function Login() {
+  const [modoLogin, setModoLogin] = useState('personal') // 'personal' | 'padre'
   const [numeroControl, setNumeroControl] = useState('')
   const [contrasena, setContrasena]       = useState('')
   const [error, setError]                 = useState('')
@@ -16,18 +17,16 @@ export default function Login() {
   const [cargando, setCargando]           = useState(false)
   const [mostrarPass, setMostrarPass]     = useState(false)
 
+  // Estado para login de padres
+  const [telPadre, setTelPadre] = useState('')
+  const [matriculaHijo, setMatriculaHijo] = useState('')
+
   const [modalRecuperar, setModalRecuperar] = useState(false)
-  const [recNC, setRecNC]                   = useState('')
-  const [recNueva, setRecNueva]             = useState('')
-  const [recConfirmar, setRecConfirmar]     = useState('')
-  const [recError, setRecError]             = useState('')
-  const [recExito, setRecExito]             = useState(false)
-  const [recCargando, setRecCargando]       = useState(false)
 
   const navigate = useNavigate()
   const { login } = useAuth()
 
-  const validarContrasena = p => /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(p)
+  const cerrarRecuperar = () => setModalRecuperar(false)
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -51,28 +50,70 @@ export default function Login() {
       return
     }
     login(data)
-    navigate('/dashboard')
+    const destino = data.rol?.nombre_rol === 'Docente' ? '/asistencia' : '/dashboard'
+    navigate(destino)
   }
 
-  const handleRecuperar = async (e) => {
+  const handleLoginPadre = async (e) => {
     e.preventDefault()
-    setRecError('')
-    if (!recNC.trim())            { setRecError('Ingresa tu número de control.'); return }
-    if (!validarContrasena(recNueva)) { setRecError('La contraseña debe tener mínimo 8 caracteres, una mayúscula, una minúscula y un número.'); return }
-    if (recNueva !== recConfirmar) { setRecError('Las contraseñas no coinciden.'); return }
-    setRecCargando(true)
-    const { data: usr } = await supabase.from('usuario').select('id_usuario').eq('id_usuario', recNC).single()
-    if (!usr) { setRecError('Número de control no encontrado.'); setRecCargando(false); return }
-    const { error: errUpd } = await supabase.from('usuario').update({ contrasena: recNueva }).eq('id_usuario', recNC)
-    setRecCargando(false)
-    if (errUpd) { setRecError('Error al actualizar. Intenta de nuevo.'); return }
-    setRecExito(true)
+    setError('')
+    if (!telPadre.trim() || !matriculaHijo.trim()) {
+      setError('Ingresa tu teléfono y la matrícula de tu hijo/a.')
+      return
+    }
+    setCargando(true)
+
+    // 1. Buscar alumno por matrícula y teléfono del tutor
+    const { data: alumno } = await supabase
+      .from('alumno')
+      .select('id_alumno, id_tutor')
+      .eq('id_alumno', matriculaHijo.trim())
+      .eq('telefono_tutor', telPadre.trim())
+      .single()
+
+    if (!alumno) {
+      setCargando(false)
+      setError('Teléfono o matrícula incorrectos. Verifica los datos o contacta a la administración.')
+      return
+    }
+
+    if (!alumno.id_tutor) {
+      setCargando(false)
+      setError('Este alumno no tiene un tutor vinculado. Contacta a la administración.')
+      return
+    }
+
+    // 2. Buscar el padre_tutor para obtener id_usuario
+    const { data: padre } = await supabase
+      .from('padre_tutor')
+      .select('id_usuario')
+      .eq('id_tutor', alumno.id_tutor)
+      .single()
+
+    if (!padre?.id_usuario) {
+      setCargando(false)
+      setError('No se encontró cuenta de usuario vinculada. Contacta a la administración.')
+      return
+    }
+
+    // 3. Obtener datos del usuario
+    const { data: usr } = await supabase
+      .from('usuario')
+      .select('*, rol(nombre_rol)')
+      .eq('id_usuario', padre.id_usuario)
+      .single()
+
+    setCargando(false)
+
+    if (!usr) {
+      setError('No se encontró cuenta de usuario. Contacta a la administración.')
+      return
+    }
+
+    login(usr)
+    navigate('/asistencia')
   }
 
-  const cerrarRecuperar = () => {
-    setModalRecuperar(false); setRecNC(''); setRecNueva(''); setRecConfirmar('')
-    setRecError(''); setRecExito(false)
-  }
 
   return (
     <div style={{ height: '100vh', display: 'flex', overflow: 'hidden' }} className="patron-textil">
@@ -213,6 +254,35 @@ export default function Login() {
                 </div>
               </div>
 
+              {/* Tabs de login */}
+              <div style={{ display: 'flex', gap: 4, background: '#f8f5f0', padding: 4, borderRadius: 12, marginBottom: 20 }}>
+                <button
+                  type="button"
+                  onClick={() => { setModoLogin('personal'); setError('') }}
+                  style={{
+                    flex: 1, padding: '8px 12px', borderRadius: 9, border: 'none', cursor: 'pointer',
+                    fontFamily: 'Lato, sans-serif', fontSize: '0.75rem', fontWeight: 700, transition: '0.2s',
+                    background: modoLogin === 'personal' ? 'var(--verde-oscuro)' : 'transparent',
+                    color: modoLogin === 'personal' ? 'white' : '#9e9589',
+                  }}
+                >
+                  Personal Escolar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setModoLogin('padre'); setError('') }}
+                  style={{
+                    flex: 1, padding: '8px 12px', borderRadius: 9, border: 'none', cursor: 'pointer',
+                    fontFamily: 'Lato, sans-serif', fontSize: '0.75rem', fontWeight: 700, transition: '0.2s',
+                    background: modoLogin === 'padre' ? 'var(--verde-oscuro)' : 'transparent',
+                    color: modoLogin === 'padre' ? 'white' : '#9e9589',
+                  }}
+                >
+                  Padre / Tutor
+                </button>
+              </div>
+
+              {modoLogin === 'personal' ? (
               <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {/* Número de control */}
                 <div>
@@ -326,6 +396,85 @@ export default function Login() {
                   </p>
                 </button>
               </form>
+              ) : (
+              <form onSubmit={handleLoginPadre} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 10, padding: '10px 12px', fontSize: '0.78rem', color: '#065f46', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <svg style={{ width: 15, height: 15, flexShrink: 0, marginTop: 1 }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                  Ingresa el teléfono con el que te registraron y la matrícula de tu hijo/a para acceder.
+                </div>
+
+                {/* Teléfono */}
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: 700, color: '#6b6560', fontFamily: 'Lato, sans-serif', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 7 }}>
+                    Teléfono registrado
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <svg style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', width: 16, height: 16, color: '#b0a99e' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+                    </svg>
+                    <input
+                      type="tel"
+                      placeholder="Ej: 9511234567"
+                      value={telPadre}
+                      onChange={e => setTelPadre(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      className="input-institucional"
+                      style={{ width: '100%', paddingLeft: 40, paddingRight: 16, paddingTop: 11, paddingBottom: 11, fontSize: '0.875rem', boxSizing: 'border-box' }}
+                      onFocus={e => Object.assign(e.target.style, inputFocus)}
+                      onBlur={e => Object.assign(e.target.style, inputBlur)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Matrícula del hijo */}
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: 700, color: '#6b6560', fontFamily: 'Lato, sans-serif', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 7 }}>
+                    Matrícula de su hijo/a
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <svg style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', width: 16, height: 16, color: '#b0a99e' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
+                    </svg>
+                    <input
+                      type="text"
+                      placeholder="Matrícula del alumno"
+                      value={matriculaHijo}
+                      onChange={e => setMatriculaHijo(e.target.value)}
+                      className="input-institucional"
+                      style={{ width: '100%', paddingLeft: 40, paddingRight: 16, paddingTop: 11, paddingBottom: 11, fontSize: '0.875rem', boxSizing: 'border-box' }}
+                      onFocus={e => Object.assign(e.target.style, inputFocus)}
+                      onBlur={e => Object.assign(e.target.style, inputBlur)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Error */}
+                {error && (
+                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', borderRadius: 10, padding: '10px 12px', fontSize: '0.78rem', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                    <svg style={{ width: 15, height: 15, flexShrink: 0, marginTop: 1 }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                    {error}
+                  </div>
+                )}
+
+                {/* Botón */}
+                <button
+                  type="submit"
+                  disabled={cargando}
+                  className="btn-primario"
+                  style={{ width: '100%', padding: '12px 16px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 4 }}
+                >
+                  {cargando
+                    ? <><svg style={{ width: 16, height: 16 }} className="animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Verificando...</>
+                    : <><svg style={{ width: 16, height: 16 }} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>Acceder como Padre/Tutor</>
+                  }
+                </button>
+              </form>
+              )}
             </div>
           </div>
 
@@ -353,10 +502,10 @@ export default function Login() {
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 22 }}>
                 <div>
                   <h3 style={{ fontFamily: 'Playfair Display, Georgia, serif', fontSize: '1.2rem', fontWeight: 700, color: 'var(--verde-oscuro)', margin: 0 }}>
-                    Recuperar Contraseña
+                    Recuperar Acceso
                   </h3>
                   <p style={{ fontSize: '0.76rem', color: '#9e9589', fontFamily: 'Lato, sans-serif', marginTop: 4 }}>
-                    Ingresa tu número de control y establece una nueva contraseña
+                    Por seguridad, solo un administrador puede restablecer contraseñas
                   </p>
                 </div>
                 <button onClick={cerrarRecuperar} style={{ color: '#b0a99e', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginLeft: 12, display: 'flex' }}
@@ -368,63 +517,30 @@ export default function Login() {
                 </button>
               </div>
 
-              {recExito ? (
-                <div style={{ textAlign: 'center', padding: '12px 0' }}>
-                  <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(45,106,79,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-                    <svg width="28" height="28" fill="none" stroke="var(--verde-medio)" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/>
-                    </svg>
-                  </div>
-                  <p style={{ fontFamily: 'Playfair Display, serif', fontWeight: 700, color: 'var(--verde-oscuro)', marginBottom: 6 }}>¡Contraseña actualizada!</p>
-                  <p style={{ fontSize: '0.85rem', color: '#9e9589', fontFamily: 'Lato, sans-serif', marginBottom: 20 }}>
-                    Ya puedes iniciar sesión con tu nueva contraseña.
-                  </p>
-                  <button onClick={cerrarRecuperar} className="btn-primario" style={{ padding: '10px 24px', fontSize: '0.875rem' }}>
-                    Volver al Login
-                  </button>
+              <div style={{ textAlign: 'center', padding: '8px 0' }}>
+                <div style={{ width: 60, height: 60, borderRadius: '50%', background: '#fff7ed', border: '2px solid #fed7aa', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+                  <svg width="28" height="28" fill="none" stroke="#d97706" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                  </svg>
                 </div>
-              ) : (
-                <form onSubmit={handleRecuperar} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {[
-                    { label: 'Número de Control',   val: recNC,        set: setRecNC,        type: 'text',     ph: 'Tu número de control' },
-                    { label: 'Nueva Contraseña',     val: recNueva,     set: setRecNueva,     type: 'password', ph: 'Mín. 8 car., mayúscula, número' },
-                    { label: 'Confirmar Contraseña', val: recConfirmar, set: setRecConfirmar, type: 'password', ph: 'Repite la contraseña' },
-                  ].map(f => (
-                    <div key={f.label}>
-                      <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: 700, color: '#6b6560', fontFamily: 'Lato, sans-serif', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 6 }}>
-                        {f.label}
-                      </label>
-                      <input
-                        type={f.type} placeholder={f.ph} value={f.val}
-                        onChange={e => f.set(e.target.value)}
-                        className="input-institucional"
-                        style={{ width: '100%', padding: '10px 14px', fontSize: '0.875rem', boxSizing: 'border-box' }}
-                        onFocus={e => Object.assign(e.target.style, inputFocus)}
-                        onBlur={e => Object.assign(e.target.style, inputBlur)}
-                        required
-                      />
-                    </div>
-                  ))}
-
-                  {recError && (
-                    <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', borderRadius: 10, padding: '10px 12px', fontSize: '0.78rem', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                      <svg style={{ width: 15, height: 15, flexShrink: 0, marginTop: 1 }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                      </svg>
-                      {recError}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
-                    <button type="submit" disabled={recCargando} className="btn-primario" style={{ flex: 1, padding: '10px', fontSize: '0.875rem' }}>
-                      {recCargando ? 'Actualizando...' : 'Cambiar Contraseña'}
-                    </button>
-                    <button type="button" onClick={cerrarRecuperar} className="btn-secundario" style={{ flex: 1, padding: '10px', fontSize: '0.875rem' }}>
-                      Cancelar
-                    </button>
-                  </div>
-                </form>
-              )}
+                <p style={{ fontFamily: 'Lato, sans-serif', fontWeight: 700, color: 'var(--verde-oscuro)', marginBottom: 8, fontSize: '0.95rem' }}>
+                  Acude a la administración
+                </p>
+                <p style={{ fontSize: '0.82rem', color: '#9e9589', fontFamily: 'Lato, sans-serif', lineHeight: 1.6, marginBottom: 20 }}>
+                  Para proteger tu cuenta, el restablecimiento de contraseña solo puede realizarlo el administrador del sistema desde el módulo de Configuración.
+                </p>
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 12, padding: '12px 16px', marginBottom: 20, textAlign: 'left' }}>
+                  <p style={{ fontSize: '0.78rem', color: '#065f46', fontFamily: 'Lato, sans-serif', margin: 0, lineHeight: 1.5 }}>
+                    <strong>Pasos a seguir:</strong><br/>
+                    1. Acude a la oficina de administración<br/>
+                    2. Identifícate con tu credencial o nombre completo<br/>
+                    3. El administrador restablecerá tu contraseña
+                  </p>
+                </div>
+                <button onClick={cerrarRecuperar} className="btn-primario" style={{ padding: '10px 24px', fontSize: '0.875rem' }}>
+                  Entendido
+                </button>
+              </div>
             </div>
           </div>
         </div>

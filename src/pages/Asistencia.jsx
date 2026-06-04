@@ -1,28 +1,91 @@
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import Layout from '../components/Layout'
+import { useAuth } from '../context/AuthContext'
+import { tieneAcceso } from '../lib/permisos'
 
 const ITEMS_POR_PAGINA = 8
 
 export default function Asistencia() {
+  const { rol, esPadre, esDocente, idsAlumnosVinculados, gruposDocente } = useAuth()
   const [alumnos, setAlumnos] = useState([])
   const [grupos, setGrupos] = useState([])
   const [materias, setMaterias] = useState([])
   const [grupSel, setGrupSel] = useState('')
   const [materiaSel, setMateriaSel] = useState('')
-  const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0])
+  const hoyISO = new Date().toISOString().split('T')[0]
+  const [fecha, setFecha] = useState(hoyISO)
+
+  // Validar que la fecha no sea fin de semana ni futura
+  const validarFecha = (fechaStr) => {
+    const d = new Date(fechaStr + 'T12:00:00')
+    const dia = d.getDay()
+    if (dia === 0 || dia === 6) {
+      setMensaje({ texto: 'No se puede registrar asistencia en fin de semana (sábado/domingo)', tipo: 'error' })
+      setTimeout(() => setMensaje({ texto: '', tipo: '' }), 4000)
+      return false
+    }
+    if (fechaStr > hoyISO) {
+      setMensaje({ texto: 'No se puede registrar asistencia en una fecha futura', tipo: 'error' })
+      setTimeout(() => setMensaje({ texto: '', tipo: '' }), 4000)
+      return false
+    }
+    return true
+  }
+
+  const cambiarFecha = (nuevaFecha) => {
+    if (validarFecha(nuevaFecha)) {
+      setFecha(nuevaFecha)
+    }
+  }
   const [estados, setEstados] = useState({})
   const [guardando, setGuardando] = useState(false)
   const [mensaje, setMensaje] = useState({ texto: '', tipo: '' })
   const [pagina, setPagina] = useState(1)
   const [busqueda, setBusqueda] = useState('')
+  const [justificaciones, setJustificaciones] = useState({})
+  const [modalJustificacion, setModalJustificacion] = useState({ abierto: false, idAlumno: null, nombre: '' })
+  const [textoJustificacion, setTextoJustificacion] = useState('')
 
-  useEffect(() => { cargarCatalogos() }, [])
-  useEffect(() => { if (alumnos.length > 0) cargarAsistenciasDia() }, [fecha, alumnos])
+  // Estado para vista de padre
+  const [hijosData, setHijosData] = useState([])
+  const [asistenciasHijos, setAsistenciasHijos] = useState([])
+  const [cargandoHijos, setCargandoHijos] = useState(false)
+
+  // Cargar datos de hijos para el padre
+  useEffect(() => {
+    if (esPadre && idsAlumnosVinculados.length > 0) {
+      cargarDatosHijos()
+    }
+  }, [esPadre, idsAlumnosVinculados])
+
+  const cargarDatosHijos = async () => {
+    setCargandoHijos(true)
+    const { data: alumnosData } = await supabase
+      .from('alumno')
+      .select('id_alumno, nombre, apellido, grupo(nombre_grupo)')
+      .in('id_alumno', idsAlumnosVinculados)
+
+    const { data: asistData } = await supabase
+      .from('asistencia')
+      .select('id_alumno, fecha, presente')
+      .in('id_alumno', idsAlumnosVinculados)
+      .order('fecha', { ascending: false })
+      .limit(500)
+
+    setHijosData(alumnosData || [])
+    setAsistenciasHijos(asistData || [])
+    setCargandoHijos(false)
+  }
+
+  useEffect(() => { if (!esPadre) cargarCatalogos() }, [esPadre])
+  useEffect(() => { if (!esPadre && alumnos.length > 0) cargarAsistenciasDia() }, [esPadre, fecha, alumnos])
 
   const cargarCatalogos = async () => {
     const [gruposRes, materiasRes] = await Promise.all([
-      supabase.from('grupo').select('*').order('nombre_grupo'),
+      esDocente && gruposDocente.length > 0
+        ? supabase.from('grupo').select('*').in('id_grupo', gruposDocente.map(g => g.id_grupo)).order('nombre_grupo')
+        : supabase.from('grupo').select('*').order('nombre_grupo'),
       supabase.from('materia').select('*').order('nombre_materia'),
     ])
     setGrupos(gruposRes.data || [])
@@ -55,7 +118,7 @@ export default function Asistencia() {
     if (alumnos.length === 0) return
     setGuardando(true)
     const registros = alumnos.map((a) => ({
-      id_asistencia: `${a.id_alumno}-${fecha}-${materiaSel || 'gral'}`,
+      id_asistencia: Math.floor(Math.random() * 2000000000) + 100000,
       id_alumno: a.id_alumno,
       fecha,
       presente: estados[a.id_alumno] === 'presente',
@@ -68,6 +131,21 @@ export default function Asistencia() {
       setMensaje({ texto: 'Asistencia guardada correctamente', tipo: 'ok' })
       setTimeout(() => setMensaje({ texto: '', tipo: '' }), 3000)
     }
+  }
+
+  const abrirJustificacion = (alumno) => {
+    setModalJustificacion({ abierto: true, idAlumno: alumno.id_alumno, nombre: `${alumno.nombre} ${alumno.apellido}` })
+    setTextoJustificacion(justificaciones[alumno.id_alumno] || '')
+  }
+
+  const guardarJustificacion = () => {
+    if (textoJustificacion.trim()) {
+      setJustificaciones(prev => ({ ...prev, [modalJustificacion.idAlumno]: textoJustificacion.trim() }))
+      setMensaje({ texto: 'Justificación registrada', tipo: 'ok' })
+      setTimeout(() => setMensaje({ texto: '', tipo: '' }), 3000)
+    }
+    setModalJustificacion({ abierto: false, idAlumno: null, nombre: '' })
+    setTextoJustificacion('')
   }
 
   const marcarTodos = (tipo) => {
@@ -87,6 +165,128 @@ export default function Asistencia() {
       String(a.id_alumno).includes(busqueda)
     )
   }, [alumnos, busqueda])
+
+  // Defensa en profundidad (después de todos los hooks)
+  if (!tieneAcceso(rol, 'asistencia')) {
+    return (
+      <Layout>
+        <div style={{ padding: '4rem', textAlign: 'center' }}>
+          <p style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔒</p>
+          <h2 style={{ color: '#1e293b', fontWeight: 900, marginBottom: '0.5rem' }}>Sin acceso</h2>
+          <p style={{ color: '#94a3b8' }}>No tienes permiso para acceder a este módulo.</p>
+        </div>
+      </Layout>
+    )
+  }
+
+  // ── VISTA PADRE/TUTOR: solo lectura de asistencia de sus hijos ──
+  if (esPadre) {
+    const resumenPorHijo = hijosData.map(hijo => {
+      const registros = asistenciasHijos.filter(a => a.id_alumno === hijo.id_alumno)
+      const total = registros.length
+      const presentes = registros.filter(r => r.presente).length
+      const faltas = total - presentes
+      const pct = total > 0 ? Math.round((presentes / total) * 100) : 0
+      return { ...hijo, registros, total, presentes, faltas, pct }
+    })
+
+    return (
+      <Layout>
+        <div style={{ padding: '2rem', maxWidth: 1100, margin: '0 auto' }}>
+          <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#1e293b', marginBottom: '0.25rem' }}>
+            Asistencia de mi hijo/a
+          </h1>
+          <p style={{ color: '#94a3b8', fontWeight: 600, marginBottom: '2rem' }}>
+            Consulta el historial de asistencia
+          </p>
+
+          {cargandoHijos ? (
+            <div style={{ textAlign: 'center', padding: '3rem' }}>
+              <div style={{ width: 40, height: 40, border: '3px solid #e2e8f0', borderTop: '3px solid #1B4332', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 1rem' }} />
+              <p style={{ color: '#94a3b8', fontWeight: 600 }}>Cargando datos...</p>
+            </div>
+          ) : hijosData.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '3rem', background: '#f8fafc', borderRadius: '1.5rem', border: '1px solid #e2e8f0' }}>
+              <p style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>👨‍👧</p>
+              <p style={{ color: '#64748b', fontWeight: 700 }}>No se encontraron alumnos vinculados a tu cuenta.</p>
+              <p style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Contacta a la administración para vincular a tu hijo/a.</p>
+            </div>
+          ) : (
+            resumenPorHijo.map(hijo => (
+              <div key={hijo.id_alumno} style={{ background: 'white', borderRadius: '1.5rem', border: '1px solid #e2e8f0', padding: '1.5rem', marginBottom: '1.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                  <div>
+                    <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#1e293b', margin: 0 }}>
+                      {hijo.nombre} {hijo.apellido}
+                    </h2>
+                    <p style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 600, margin: 0 }}>
+                      {hijo.grupo?.nombre_grupo || 'Sin grupo'}
+                    </p>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '1.75rem', fontWeight: 900, color: hijo.pct >= 80 ? '#059669' : hijo.pct >= 60 ? '#d97706' : '#dc2626' }}>
+                      {hijo.pct}%
+                    </div>
+                    <p style={{ fontSize: '0.7rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', margin: 0 }}>Asistencia</p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                  <div style={{ background: '#ecfdf5', borderRadius: '1rem', padding: '0.75rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#059669' }}>{hijo.presentes}</div>
+                    <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>Presentes</div>
+                  </div>
+                  <div style={{ background: '#fef2f2', borderRadius: '1rem', padding: '0.75rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#dc2626' }}>{hijo.faltas}</div>
+                    <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#dc2626', textTransform: 'uppercase' }}>Faltas</div>
+                  </div>
+                  <div style={{ background: '#f8fafc', borderRadius: '1rem', padding: '0.75rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#64748b' }}>{hijo.total}</div>
+                    <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total registros</div>
+                  </div>
+                </div>
+
+                {/* Barra de progreso */}
+                <div style={{ width: '100%', height: 6, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden', marginBottom: '1rem' }}>
+                  <div style={{ height: '100%', width: `${hijo.pct}%`, background: hijo.pct >= 80 ? '#10b981' : hijo.pct >= 60 ? '#f59e0b' : '#ef4444', borderRadius: 999, transition: 'width 0.5s' }} />
+                </div>
+
+                {/* Últimos registros */}
+                {hijo.registros.length > 0 && (
+                  <div>
+                    <p style={{ fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#94a3b8', marginBottom: '0.5rem' }}>
+                      Últimos registros
+                    </p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', maxHeight: 200, overflowY: 'auto' }}>
+                      {hijo.registros.slice(0, 20).map((r, i) => (
+                        <div key={i} style={{
+                          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                          padding: '0.5rem 0.75rem', borderRadius: '0.75rem', fontSize: '0.8rem',
+                          background: r.presente ? '#f0fdf4' : '#fef2f2',
+                        }}>
+                          <span style={{ fontWeight: 600, color: '#475569' }}>
+                            {new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' })}
+                          </span>
+                          <span style={{
+                            fontWeight: 700, fontSize: '0.7rem', padding: '2px 8px', borderRadius: 8,
+                            background: r.presente ? '#dcfce7' : '#fecaca',
+                            color: r.presente ? '#16a34a' : '#dc2626',
+                          }}>
+                            {r.presente ? 'Presente' : 'Falta'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+        <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
+      </Layout>
+    )
+  }
 
   const alumnosPagina = alumnosFiltrados.slice((pagina - 1) * ITEMS_POR_PAGINA, pagina * ITEMS_POR_PAGINA)
   const totalPaginas = Math.ceil(alumnosFiltrados.length / ITEMS_POR_PAGINA)
@@ -450,7 +650,8 @@ export default function Asistencia() {
             <input
               type="date"
               value={fecha}
-              onChange={e => setFecha(e.target.value)}
+              max={hoyISO}
+              onChange={e => cambiarFecha(e.target.value)}
               className="filter-select"
             />
           </div>
@@ -541,6 +742,20 @@ export default function Asistencia() {
                       ✕ FALT
                     </button>
                   </div>
+
+                  {estado === 'falta' && (
+                    <button
+                      onClick={() => abrirJustificacion(a)}
+                      className="mt-2 w-full text-xs font-bold py-1.5 rounded-lg transition-all"
+                      style={{
+                        background: justificaciones[a.id_alumno] ? '#ecfdf5' : '#fef2f2',
+                        color: justificaciones[a.id_alumno] ? '#059669' : '#dc2626',
+                        border: `1px solid ${justificaciones[a.id_alumno] ? '#a7f3d0' : '#fecaca'}`,
+                      }}
+                    >
+                      {justificaciones[a.id_alumno] ? '✓ Justificada' : 'Justificar falta'}
+                    </button>
+                  )}
                 </div>
               )
             })
@@ -567,6 +782,77 @@ export default function Asistencia() {
               disabled={pagina === totalPaginas}
               onClick={() => setPagina(p => p + 1)}
             >›</button>
+          </div>
+        )}
+
+        {/* ── MODAL JUSTIFICACIÓN ── */}
+        {modalJustificacion.abierto && (
+          <div
+            style={{
+              position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.5)',
+              backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center',
+              justifyContent: 'center', zIndex: 9999, padding: '1rem',
+            }}
+            onClick={(e) => { if (e.target === e.currentTarget) setModalJustificacion({ abierto: false, idAlumno: null, nombre: '' }) }}
+          >
+            <div style={{
+              background: 'white', width: '100%', maxWidth: '480px', borderRadius: '2rem',
+              overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+            }}>
+              <div style={{ padding: '1.75rem 2rem 1.25rem', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#1e293b' }}>Justificar Inasistencia</h2>
+                  <p style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: 500, marginTop: '0.25rem' }}>{modalJustificacion.nombre} - {fecha}</p>
+                </div>
+                <button
+                  onClick={() => setModalJustificacion({ abierto: false, idAlumno: null, nombre: '' })}
+                  style={{ padding: '0.5rem', borderRadius: '0.75rem', border: 'none', background: '#f1f5f9', cursor: 'pointer', color: '#94a3b8', fontSize: '1.2rem' }}
+                >✕</button>
+              </div>
+
+              <div style={{ padding: '1.5rem 2rem' }}>
+                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#94a3b8', marginBottom: '0.75rem' }}>
+                  Motivo de la justificación
+                </label>
+                <select
+                  style={{ width: '100%', padding: '0.75rem 1rem', border: '1px solid #e2e8f0', borderRadius: '0.75rem', fontSize: '0.875rem', fontWeight: 600, color: '#1e293b', marginBottom: '0.75rem', outline: 'none' }}
+                  onChange={e => setTextoJustificacion(e.target.value)}
+                  value={['Cita médica', 'Enfermedad', 'Asunto familiar', 'Trámite oficial'].includes(textoJustificacion) ? textoJustificacion : ''}
+                >
+                  <option value="">Seleccionar motivo...</option>
+                  <option value="Cita médica">Cita médica</option>
+                  <option value="Enfermedad">Enfermedad</option>
+                  <option value="Asunto familiar">Asunto familiar</option>
+                  <option value="Trámite oficial">Trámite oficial</option>
+                </select>
+                <textarea
+                  placeholder="O escribe una justificación personalizada..."
+                  value={['Cita médica', 'Enfermedad', 'Asunto familiar', 'Trámite oficial'].includes(textoJustificacion) ? '' : textoJustificacion}
+                  onChange={e => setTextoJustificacion(e.target.value)}
+                  rows={3}
+                  style={{ width: '100%', padding: '0.75rem 1rem', border: '1px solid #e2e8f0', borderRadius: '0.75rem', fontSize: '0.875rem', color: '#1e293b', resize: 'none', outline: 'none', fontFamily: 'inherit' }}
+                />
+              </div>
+
+              <div style={{ padding: '1.25rem 2rem', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '0.75rem' }}>
+                <button
+                  onClick={guardarJustificacion}
+                  disabled={!textoJustificacion.trim()}
+                  style={{
+                    flex: 1, background: textoJustificacion.trim() ? '#1B4332' : '#94a3b8', color: 'white',
+                    padding: '0.875rem', borderRadius: '1rem', fontWeight: 700, border: 'none', cursor: textoJustificacion.trim() ? 'pointer' : 'not-allowed', fontSize: '0.875rem',
+                  }}
+                >
+                  Guardar Justificación
+                </button>
+                <button
+                  onClick={() => setModalJustificacion({ abierto: false, idAlumno: null, nombre: '' })}
+                  style={{ padding: '0.875rem 1.5rem', background: '#f1f5f9', color: '#64748b', borderRadius: '1rem', fontWeight: 700, border: 'none', cursor: 'pointer', fontSize: '0.875rem' }}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

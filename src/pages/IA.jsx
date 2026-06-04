@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import Layout from '../components/Layout'
 import ReactMarkdown from 'react-markdown'
+import { useAuth } from '../context/AuthContext'
+import { tieneAcceso } from '../lib/permisos'
 
 // Configuración de la API de Groq
 const GROQ_MODEL = 'llama-3.3-70b-versatile';
@@ -58,24 +60,39 @@ async function llamarIA({ system, messages }) {
   throw new Error('Se agotaron los reintentos con Groq.');
 }
 async function obtenerDatosAlumnos() {
+  // Optimización: limitar registros y solo traer campos necesarios
   const [alumnosRes, calRes, asistenciaRes] = await Promise.all([
-    supabase.from('alumno').select('id_alumno, nombre, apellido, grupo(nombre_grupo)'),
-    supabase.from('calificacion').select('id_alumno, calificacion, materia(nombre_materia)'),
-    supabase.from('asistencia').select('id_alumno, presente'),
+    supabase.from('alumno').select('id_alumno, nombre, apellido, grupo(nombre_grupo)').limit(200),
+    supabase.from('calificacion').select('id_alumno, calificacion').limit(2000),
+    supabase.from('asistencia').select('id_alumno, presente').limit(2000),
   ])
-  
+
   const alumnos = alumnosRes.data || []
   const cals = calRes.data || []
   const asistencias = asistenciaRes.data || []
 
+  // Agrupar calificaciones y asistencias por alumno para evitar O(n*m)
+  const calsPorAlumno = {}
+  cals.forEach(c => {
+    if (!calsPorAlumno[c.id_alumno]) calsPorAlumno[c.id_alumno] = []
+    calsPorAlumno[c.id_alumno].push(c)
+  })
+
+  const asistPorAlumno = {}
+  asistencias.forEach(a => {
+    if (!asistPorAlumno[a.id_alumno]) asistPorAlumno[a.id_alumno] = { total: 0, presentes: 0 }
+    asistPorAlumno[a.id_alumno].total++
+    if (a.presente) asistPorAlumno[a.id_alumno].presentes++
+  })
+
   return alumnos.map(a => {
-    const misCalifs = cals.filter(c => c.id_alumno === a.id_alumno)
-    const misAsist = asistencias.filter(x => x.id_alumno === a.id_alumno)
+    const misCalifs = calsPorAlumno[a.id_alumno] || []
+    const asistData = asistPorAlumno[a.id_alumno]
     const promedio = misCalifs.length > 0
       ? Number((misCalifs.reduce((s, c) => s + Number(c.calificacion), 0) / misCalifs.length).toFixed(1))
       : null
-    const asistencia_pct = misAsist.length > 0
-      ? Number(((misAsist.filter(x => x.presente).length / misAsist.length) * 100).toFixed(0))
+    const asistencia_pct = asistData
+      ? Number(((asistData.presentes / asistData.total) * 100).toFixed(0))
       : null
     return {
       id: a.id_alumno,
@@ -83,7 +100,7 @@ async function obtenerDatosAlumnos() {
       grupo: a.grupo?.nombre_grupo || 'Sin grupo',
       promedio,
       asistencia_pct,
-      total_registros_asistencia: misAsist.length,
+      total_registros_asistencia: asistData?.total || 0,
       total_calificaciones: misCalifs.length,
     }
   })
@@ -95,8 +112,49 @@ const nivelColor = (nivel) => {
   return                   { bg: '#fefce8', border: '#fef08a', text: '#ca8a04' }
 }
 
+async function obtenerDatosHijos(idsAlumnos) {
+  const [alumnosRes, calRes, asistRes] = await Promise.all([
+    supabase.from('alumno').select('id_alumno, nombre, apellido, grupo(nombre_grupo)').in('id_alumno', idsAlumnos),
+    supabase.from('calificacion').select('id_alumno, calificacion, materia(nombre_materia)').in('id_alumno', idsAlumnos),
+    supabase.from('asistencia').select('id_alumno, fecha, presente').in('id_alumno', idsAlumnos).order('fecha', { ascending: false }).limit(500),
+  ])
+
+  const alumnos = alumnosRes.data || []
+  const cals = calRes.data || []
+  const asistencias = asistRes.data || []
+
+  return alumnos.map(a => {
+    const misCalifs = cals.filter(c => c.id_alumno === a.id_alumno)
+    const misAsist = asistencias.filter(r => r.id_alumno === a.id_alumno)
+    const promedio = misCalifs.length > 0
+      ? Number((misCalifs.reduce((s, c) => s + Number(c.calificacion), 0) / misCalifs.length).toFixed(1))
+      : null
+    const totalAsist = misAsist.length
+    const presentes = misAsist.filter(r => r.presente).length
+    const faltas = totalAsist - presentes
+    const pctAsist = totalAsist > 0 ? Math.round((presentes / totalAsist) * 100) : null
+    const materias = [...new Set(misCalifs.map(c => c.materia?.nombre_materia).filter(Boolean))]
+    const califsPorMateria = materias.map(m => {
+      const cs = misCalifs.filter(c => c.materia?.nombre_materia === m)
+      const prom = cs.length > 0 ? Number((cs.reduce((s, c) => s + Number(c.calificacion), 0) / cs.length).toFixed(1)) : null
+      return `${m}: ${prom}`
+    })
+    return {
+      nombre: `${a.nombre} ${a.apellido}`,
+      grupo: a.grupo?.nombre_grupo || 'Sin grupo',
+      promedio,
+      asistencia_pct: pctAsist,
+      faltas,
+      total_clases: totalAsist,
+      calificaciones_por_materia: califsPorMateria.join(', '),
+    }
+  })
+}
+
 export default function IA() {
-  const [tab, setTab] = useState('prediccion')
+  const { rol, esPadre, idsAlumnosVinculados } = useAuth()
+
+  const [tab, setTab] = useState(esPadre ? 'asistente' : 'prediccion')
   const apiKeyOk = !!import.meta.env.VITE_GROQ_API_KEY
 
   const [analizando, setAnalizando]   = useState(false)
@@ -113,6 +171,19 @@ export default function IA() {
     if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight
   }, [mensajes, enviando])
 
+  // Defensa en profundidad (después de hooks)
+  if (!tieneAcceso(rol, 'ia')) {
+    return (
+      <Layout>
+        <div style={{ padding: '4rem', textAlign: 'center' }}>
+          <p style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔒</p>
+          <h2 style={{ color: '#1e293b', fontWeight: 900, marginBottom: '0.5rem' }}>Sin acceso</h2>
+          <p style={{ color: '#94a3b8' }}>No tienes permiso para acceder a este módulo.</p>
+        </div>
+      </Layout>
+    )
+  }
+
   const ejecutarAnalisis = async () => {
     setAnalizando(true); setErrorAnal(''); setResultados(null)
     try {
@@ -123,17 +194,17 @@ export default function IA() {
       const enRiesgo = datos.filter(a =>
         (a.promedio !== null && a.promedio < 8) || (a.asistencia_pct !== null && a.asistencia_pct < 90)
       )
-      // Limitar a 50 alumnos máximo para no exceder tokens
-      const muestra = enRiesgo.slice(0, 50)
+      // Limitar a 30 alumnos m��ximo para no exceder tokens y evitar respuestas cortadas
+      const muestra = enRiesgo.slice(0, 30)
 
       const texto = await llamarIA({
-        system: "Eres un experto en análisis escolar. Responde SOLO con JSON válido, sin texto extra.",
+        system: "Eres un experto en análisis escolar. Responde ÚNICAMENTE con JSON válido. No uses markdown, no uses ```json, solo el objeto JSON puro.",
         messages: [{
           role: 'user',
-          content: `Analiza estos alumnos en riesgo y responde SOLO con JSON:
+          content: `Analiza estos alumnos en riesgo. Responde SOLO con este formato JSON exacto (sin texto antes ni después):
 {"resumen":"texto breve","alumnos_riesgo":[{"id":"..","nombre":"..","nivel_riesgo":"Alto|Medio|Bajo","motivo":"..","recomendacion":".."}],"estadisticas":{"total_analizados":${datos.length},"alto_riesgo":0,"medio_riesgo":0,"bajo_riesgo":0}}
 
-Criterios: Alto(prom<6 o asis<65%), Medio(6-7 o asis 65-79%), Bajo(7-8 o asis 80-89%). Excluye alumnos sin riesgo.
+Criterios: Alto(prom<6 o asis<65%), Medio(6-7 o asis 65-79%), Bajo(7-8 o asis 80-89%). Excluye alumnos sin riesgo. Máximo 15 alumnos en la respuesta.
 
 Datos: ${JSON.stringify(muestra.map(a => ({ i: a.id, n: a.nombre, p: a.promedio, a: a.asistencia_pct })))}`,
         }],
@@ -143,8 +214,25 @@ Datos: ${JSON.stringify(muestra.map(a => ({ i: a.id, n: a.nombre, p: a.promedio,
       const inicio = texto.indexOf('{')
       const fin = texto.lastIndexOf('}') + 1
       const jsonLimpio = texto.substring(inicio, fin)
-      
-      setResultados(JSON.parse(jsonLimpio))
+
+      try {
+        setResultados(JSON.parse(jsonLimpio))
+      } catch (parseErr) {
+        console.warn('JSON mal formado de Groq, reintentando limpieza...', jsonLimpio.substring(0, 200))
+        // Intentar arreglar JSON truncado: cerrar arrays/objetos abiertos
+        let fixed = jsonLimpio
+        const openBrackets = (fixed.match(/\[/g) || []).length - (fixed.match(/\]/g) || []).length
+        const openBraces = (fixed.match(/\{/g) || []).length - (fixed.match(/\}/g) || []).length
+        // Truncar hasta la última entrada completa
+        const lastComplete = fixed.lastIndexOf('}')
+        if (lastComplete > 0) {
+          fixed = fixed.substring(0, lastComplete + 1)
+          for (let i = 0; i < openBrackets; i++) fixed += ']'
+          for (let i = 0; i < openBraces - 1; i++) fixed += '}'
+          if (!fixed.endsWith('}')) fixed += '}'
+        }
+        setResultados(JSON.parse(fixed))
+      }
     } catch (err) {
       console.error(err)
       setErrorAnal('Error al procesar el análisis. Verifica la consola y tu API Key.')
@@ -162,14 +250,28 @@ Datos: ${JSON.stringify(muestra.map(a => ({ i: a.id, n: a.nombre, p: a.promedio,
 
     try {
       let ctx = datosCtx
-      if (!ctx) { ctx = await obtenerDatosAlumnos(); setDatosCtx(ctx) }
+      if (!ctx) {
+        ctx = esPadre && idsAlumnosVinculados.length > 0
+          ? await obtenerDatosHijos(idsAlumnosVinculados)
+          : await obtenerDatosAlumnos()
+        setDatosCtx(ctx)
+      }
 
-      // Limitar contexto del chat a 50 alumnos y solo últimos 6 mensajes
-      const ctxResumido = ctx.slice(0, 50).map(a => `${a.nombre}|${a.grupo}|p:${a.promedio}|a:${a.asistencia_pct}%`).join('; ')
       const histReciente = hist.slice(-6)
 
+      let systemPrompt
+      if (esPadre) {
+        const ctxHijos = ctx.map(a =>
+          `${a.nombre}|${a.grupo}|promedio:${a.promedio}|asistencia:${a.asistencia_pct}%|faltas:${a.faltas}|clases:${a.total_clases}|materias:[${a.calificaciones_por_materia}]`
+        ).join('; ')
+        systemPrompt = `Eres un asistente escolar de la Secundaria Técnica No. 34. Un padre/tutor te consulta sobre su(s) hijo(s). Responde de forma clara, amable y detallada. Si preguntan por calificaciones, faltas, asistencia o rendimiento, usa estos datos de sus hijos: ${ctxHijos}`
+      } else {
+        const ctxResumido = ctx.slice(0, 50).map(a => `${a.nombre}|${a.grupo}|p:${a.promedio}|a:${a.asistencia_pct}%`).join('; ')
+        systemPrompt = `Eres un asistente de la Secundaria Técnica No. 34. Responde claro y breve. Datos: ${ctxResumido}`
+      }
+
       const texto = await llamarIA({
-        system: `Eres un asistente de la Secundaria Técnica No. 34. Responde claro y breve. Datos: ${ctxResumido}`,
+        system: systemPrompt,
         messages: histReciente,
       })
 
@@ -192,7 +294,7 @@ Datos: ${JSON.stringify(muestra.map(a => ({ i: a.id, n: a.nombre, p: a.promedio,
           </div>
           <div>
             <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: '1.75rem', fontWeight: 700, color: '#1b4332', margin: 0 }}>
-              Módulo de IA - Secundaria 34
+              {esPadre ? 'Asistente para Padres - Secundaria 34' : 'Módulo de IA - Secundaria 34'}
             </h1>
           </div>
         </div>
@@ -203,21 +305,32 @@ Datos: ${JSON.stringify(muestra.map(a => ({ i: a.id, n: a.nombre, p: a.promedio,
           </div>
         )}
 
-        <div style={{ display: 'inline-flex', gap: 4, background: 'white', padding: 4, borderRadius: 14, border: '1px solid #f0ece4', marginBottom: 24 }}>
-          {['prediccion', 'asistente'].map(t => (
-            <button key={t} onClick={() => setTab(t)} style={{
+        {esPadre ? (
+          <div style={{ display: 'inline-flex', gap: 4, background: 'white', padding: 4, borderRadius: 14, border: '1px solid #f0ece4', marginBottom: 24 }}>
+            <button style={{
               padding: '9px 20px', borderRadius: 10, border: 'none', cursor: 'pointer',
-              fontWeight: tab === t ? 700 : 500,
-              background: tab === t ? '#1b4332' : 'transparent',
-              color: tab === t ? 'white' : '#6b6560',
-              transition: '0.2s'
+              fontWeight: 700, background: '#1b4332', color: 'white',
             }}>
-              {t === 'prediccion' ? 'Análisis Predictivo' : 'Asistente de Consultas'}
+              Consultas sobre mi hijo/a
             </button>
-          ))}
-        </div>
+          </div>
+        ) : (
+          <div style={{ display: 'inline-flex', gap: 4, background: 'white', padding: 4, borderRadius: 14, border: '1px solid #f0ece4', marginBottom: 24 }}>
+            {['prediccion', 'asistente'].map(t => (
+              <button key={t} onClick={() => setTab(t)} style={{
+                padding: '9px 20px', borderRadius: 10, border: 'none', cursor: 'pointer',
+                fontWeight: tab === t ? 700 : 500,
+                background: tab === t ? '#1b4332' : 'transparent',
+                color: tab === t ? 'white' : '#6b6560',
+                transition: '0.2s'
+              }}>
+                {t === 'prediccion' ? 'Análisis Predictivo' : 'Asistente de Consultas'}
+              </button>
+            ))}
+          </div>
+        )}
 
-        {tab === 'prediccion' && (
+        {tab === 'prediccion' && !esPadre && (
           <div style={{ background: 'white', borderRadius: 20, border: '1px solid #f0ece4', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
                <div>
@@ -276,7 +389,11 @@ Datos: ${JSON.stringify(muestra.map(a => ({ i: a.id, n: a.nombre, p: a.promedio,
           <div style={{ background: 'white', borderRadius: 20, border: '1px solid #f0ece4', height: 550, display: 'flex', flexDirection: 'column' }}>
             <div ref={chatRef} style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
               {mensajes.length === 0 && (
-                <p style={{ textAlign: 'center', color: '#999', marginTop: '20%' }}>Escribe una consulta sobre el estado de los alumnos.</p>
+                <p style={{ textAlign: 'center', color: '#999', marginTop: '20%' }}>
+                  {esPadre
+                    ? 'Pregunta sobre las calificaciones, asistencia o rendimiento de tu hijo/a.'
+                    : 'Escribe una consulta sobre el estado de los alumnos.'}
+                </p>
               )}
               {mensajes.map((m, i) => (
                 <div key={i} style={{
@@ -306,7 +423,7 @@ Datos: ${JSON.stringify(muestra.map(a => ({ i: a.id, n: a.nombre, p: a.promedio,
               <input 
                 style={{ flex: 1, padding: '12px', borderRadius: 10, border: '1px solid #ddd', outline: 'none' }}
                 value={input} onChange={e => setInput(e.target.value)}
-                placeholder="Ej: ¿Quién tiene el promedio más alto?"
+                placeholder={esPadre ? 'Ej: ¿Cómo va mi hijo en matemáticas?' : 'Ej: ¿Quién tiene el promedio más alto?'}
               />
               <button type="submit" disabled={!input.trim() || enviando} style={{ 
                 padding: '0 20px', borderRadius: 10, background: '#1b4332', color: 'white', 

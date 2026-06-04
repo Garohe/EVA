@@ -87,13 +87,13 @@ export default function Sidebar() {
   const iniciales = `${usuario?.nombre?.[0] || ''}${usuario?.apellido?.[0] || ''}`.toUpperCase()
 
   const links = [
-    { to: '/dashboard',      label: 'Inicio',         roles: ['Administrador', 'Docente', 'Coordinador', 'Secretaria', 'Estudiante', 'Padre/Tutor'] },
-    { to: '/alumnos',        label: 'Alumnos',        roles: ['Administrador', 'Docente', 'Coordinador', 'Secretaria', 'Estudiante'] },
-    { to: '/asistencia',     label: 'Asistencia',     roles: ['Administrador', 'Docente', 'Coordinador'] },
-    { to: '/calificaciones', label: 'Calificaciones', roles: ['Administrador', 'Docente', 'Coordinador'] },
-    { to: '/reportes',       label: 'Reportes',       roles: ['Administrador', 'Docente', 'Coordinador', 'Secretaria'] },
+    { to: '/dashboard',      label: 'Inicio',         roles: ['Administrador', 'Coordinador', 'Secretaria', 'Estudiante'] },
+    { to: '/alumnos',        label: 'Alumnos',        roles: ['Administrador', 'Coordinador', 'Secretaria', 'Estudiante'] },
+    { to: '/asistencia',     label: 'Asistencia',     roles: ['Administrador', 'Docente', 'Coordinador', 'Padre/Tutor'] },
+    { to: '/calificaciones', label: 'Calificaciones', roles: ['Administrador', 'Docente', 'Coordinador', 'Secretaria', 'Estudiante', 'Padre/Tutor'] },
+    { to: '/reportes',       label: 'Reportes',       roles: ['Administrador', 'Coordinador', 'Secretaria'] },
     { to: '/usuarios',       label: 'Configuración',  roles: ['Administrador'] },
-    { to: '/ia',             label: 'Inteligencia IA', roles: ['Administrador', 'Docente', 'Coordinador'] },
+    { to: '/ia',             label: 'Inteligencia IA', roles: ['Administrador', 'Docente', 'Coordinador', 'Padre/Tutor'] },
   ]
 
   const linksVisibles = links.filter(l => l.roles.includes(rol))
@@ -154,16 +154,13 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* ── Accesos rápidos ── */}
-      <div style={{ padding: '8px 10px', borderTop: '1px solid #f0ece4', marginTop: 4 }}>
-        <p style={{ fontFamily: 'Lato, sans-serif', fontSize: '0.58rem', fontWeight: 700, color: '#c0b8ae', letterSpacing: '0.14em', textTransform: 'uppercase', padding: '0 8px', marginBottom: 6, marginTop: 6 }}>
-          ACCESOS RÁPIDOS
-        </p>
-
-        {[
+      {/* ── Accesos rápidos (filtrados por rol) ── */}
+      {!['Padre/Tutor'].includes(rol) && (() => {
+        const accesos = [
           {
             label: 'Agregar alumno',
             to: '/alumnos',
+            roles: ['Administrador', 'Coordinador', 'Secretaria'],
             icon: (
               <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
@@ -173,13 +170,21 @@ export default function Sidebar() {
           {
             label: 'Registrar asistencia',
             to: '/asistencia',
+            roles: ['Administrador', 'Docente', 'Coordinador'],
             icon: (
               <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             ),
           },
-        ].map((item) => (
+        ].filter(a => a.roles.includes(rol))
+        if (accesos.length === 0) return null
+        return <div style={{ padding: '8px 10px', borderTop: '1px solid #f0ece4', marginTop: 4 }}>
+        <p style={{ fontFamily: 'Lato, sans-serif', fontSize: '0.58rem', fontWeight: 700, color: '#c0b8ae', letterSpacing: '0.14em', textTransform: 'uppercase', padding: '0 8px', marginBottom: 6, marginTop: 6 }}>
+          ACCESOS RÁPIDOS
+        </p>
+
+        {accesos.map((item) => (
           <button
             key={item.label}
             onClick={() => navigate(item.to)}
@@ -200,6 +205,7 @@ export default function Sidebar() {
           </button>
         ))}
       </div>
+      })()}
 
       <div style={{ flex: 1 }} />
 

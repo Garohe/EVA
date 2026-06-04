@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import Layout from '../components/Layout'
 import { useAuth } from '../context/AuthContext'
+import { puedeEditar } from '../lib/permisos'
 
 const BIMESTRES = [
   { nombre: '1er Bimestre', mesInicio: 8,  mesFin: 9  },
@@ -29,14 +30,14 @@ const estadoBimestre = (idx) => {
 
 const colorCal = (c) => {
   if (c >= 8) return { bg: '#ecfdf5', text: '#059669', label: 'Excelente' }
-  if (c >= 6) return { bg: '#fffbeb', text: '#d97706', label: 'Aprobado'  }
-  return         { bg: '#fef2f2', text: '#dc2626', label: 'Reprobado' }
+  if (c >= 7) return { bg: '#fffbeb', text: '#d97706', label: 'Aprobado'  }
+  return         { bg: '#fff7ed', text: '#ea580c', label: 'En riesgo' }
 }
 
 const ITEMS_POR_PAGINA = 10
 
 export default function Calificaciones() {
-  const { rol } = useAuth()
+  const { rol, esEstudiante, esPadre, esDocente, idAlumnoPropio, idsAlumnosVinculados, gruposDocente } = useAuth()
   const [alumnos,        setAlumnos]        = useState([])
   const [materias,       setMaterias]       = useState([])
   const [grupos,         setGrupos]         = useState([])
@@ -53,23 +54,75 @@ export default function Calificaciones() {
 
   const bimestreActualIdx = getBimestreActualIdx()
   const bimestreActual    = BIMESTRES[bimestreActualIdx].nombre
-  const puedeCapturar     = ['Administrador', 'Docente', 'Coordinador'].includes(rol)
+  const puedeCapturar     = puedeEditar(rol, 'calificaciones')
 
   useEffect(() => { cargarDatos() }, [])
 
   const cargarDatos = async () => {
-    const [alumnosRes, materiasRes, calsRes, gruposRes] = await Promise.all([
-      supabase.from('alumno').select('*, grupo(nombre_grupo)').order('apellido'),
-      supabase.from('materia').select('*').order('nombre_materia'),
-      supabase.from('calificacion')
-        .select('*, alumno(nombre,apellido), materia(nombre_materia)')
-        .order('id_calificacion', { ascending: false }),
-      supabase.from('grupo').select('*').order('nombre_grupo'),
-    ])
-    setAlumnos(alumnosRes.data        || [])
-    setMaterias(materiasRes.data      || [])
-    setCalificaciones(calsRes.data    || [])
-    setGrupos(gruposRes.data          || [])
+    // Optimización: queries filtradas según rol
+    if (esEstudiante && idAlumnoPropio) {
+      // Estudiante: solo sus calificaciones
+      const [calsRes, materiasRes] = await Promise.all([
+        supabase.from('calificacion')
+          .select('*, alumno(nombre,apellido), materia(nombre_materia)')
+          .eq('id_alumno', idAlumnoPropio)
+          .order('id_calificacion', { ascending: false }),
+        supabase.from('materia').select('*').order('nombre_materia'),
+      ])
+      setCalificaciones(calsRes.data || [])
+      setMaterias(materiasRes.data || [])
+      setAlumnos([])
+      setGrupos([])
+    } else if (esPadre && idsAlumnosVinculados.length > 0) {
+      // Padre: solo calificaciones de sus hijos
+      const [calsRes, materiasRes] = await Promise.all([
+        supabase.from('calificacion')
+          .select('*, alumno(nombre,apellido), materia(nombre_materia)')
+          .in('id_alumno', idsAlumnosVinculados)
+          .order('id_calificacion', { ascending: false }),
+        supabase.from('materia').select('*').order('nombre_materia'),
+      ])
+      setCalificaciones(calsRes.data || [])
+      setMaterias(materiasRes.data || [])
+      setAlumnos([])
+      setGrupos([])
+    } else if (esDocente && gruposDocente.length > 0) {
+      const idsGrupos = gruposDocente.map(g => g.id_grupo)
+      const [alumnosRes, materiasRes, gruposRes] = await Promise.all([
+        supabase.from('alumno').select('*, grupo(nombre_grupo)').in('id_grupo', idsGrupos).order('apellido'),
+        supabase.from('materia').select('*').order('nombre_materia'),
+        supabase.from('grupo').select('*').in('id_grupo', idsGrupos).order('nombre_grupo'),
+      ])
+      const idsAlumnos = (alumnosRes.data || []).map(a => a.id_alumno)
+      let cals = []
+      if (idsAlumnos.length > 0) {
+        const { data } = await supabase.from('calificacion')
+          .select('*, alumno(nombre,apellido), materia(nombre_materia)')
+          .in('id_alumno', idsAlumnos)
+          .order('id_calificacion', { ascending: false })
+          .limit(500)
+        cals = data || []
+      }
+      setAlumnos(alumnosRes.data || [])
+      setMaterias(materiasRes.data || [])
+      setCalificaciones(cals)
+      setGrupos(gruposRes.data || [])
+    } else {
+      // Admin/Coordinador/Secretaria: todos los datos con limit
+      const [alumnosRes, materiasRes, calsRes, gruposRes] = await Promise.all([
+        supabase.from('alumno').select('*, grupo(nombre_grupo)').order('apellido'),
+        supabase.from('materia').select('*').order('nombre_materia'),
+        supabase.from('calificacion')
+          .select('*, alumno(nombre,apellido), materia(nombre_materia)')
+          .order('id_calificacion', { ascending: false })
+          .limit(200),
+        supabase.from('grupo').select('*').order('nombre_grupo'),
+      ])
+      setAlumnos(alumnosRes.data        || [])
+      setMaterias(materiasRes.data      || [])
+      setCalificaciones(calsRes.data    || [])
+      setGrupos(gruposRes.data          || [])
+    }
   }
 
   const alumnosFiltrados = grupoFiltro
@@ -78,10 +131,9 @@ export default function Calificaciones() {
 
   const calFiltradas = calificaciones.filter(c => {
     const nombre = `${c.alumno?.nombre} ${c.alumno?.apellido}`.toLowerCase()
-    const cumpleBusqueda  = !busqueda       || nombre.includes(busqueda.toLowerCase())
+    const cumpleBusqueda  = !busqueda       || nombre.includes(busqueda.toLowerCase()) || String(c.id_alumno).includes(busqueda)
     const cumpleBimestre  = !filtroBimestre || c.periodo === filtroBimestre
-    const cumpleGrupo     = true
-    return cumpleBusqueda && cumpleBimestre && cumpleGrupo
+    return cumpleBusqueda && cumpleBimestre
   })
 
   const totalPaginas   = Math.ceil(calFiltradas.length / ITEMS_POR_PAGINA)
@@ -90,8 +142,8 @@ export default function Calificaciones() {
   const promedio = calFiltradas.length
     ? (calFiltradas.reduce((s, c) => s + Number(c.calificacion), 0) / calFiltradas.length).toFixed(1)
     : '—'
-  const aprobados   = calFiltradas.filter(c => c.calificacion >= 6).length
-  const reprobados  = calFiltradas.filter(c => c.calificacion < 6).length
+  const aprobados  = calFiltradas.filter(c => c.calificacion >= 7).length
+  const enRiesgo   = calFiltradas.filter(c => c.calificacion < 7).length
 
   const mostrarMensaje = (texto, tipo) => {
     setMensaje({ texto, tipo })
@@ -103,11 +155,11 @@ export default function Calificaciones() {
     if (!puedeCapturar) { mostrarMensaje('No tienes permiso para capturar calificaciones.', 'error'); return }
     const cal = Number(calificacion)
     if (!alumnoSel || !materiaSel)       { mostrarMensaje('Alumno y materia son obligatorios.',         'error'); return }
-    if (isNaN(cal) || cal < 0 || cal > 10) { mostrarMensaje('La calificación debe ser entre 0 y 10.', 'error'); return }
+    if (isNaN(cal) || cal < 6 || cal > 10) { mostrarMensaje('La calificación debe ser entre 6 y 10.', 'error'); return }
 
     setGuardando(true)
     const { error: err } = await supabase.from('calificacion').insert([{
-      id_calificacion: Date.now(),
+      id_calificacion: Math.floor(Math.random() * 2000000000) + 100000,
       id_alumno:  Number(alumnoSel),
       id_materia: Number(materiaSel),
       calificacion: cal,
@@ -122,7 +174,8 @@ export default function Calificaciones() {
   }
 
   const eliminar = async (id) => {
-    if (!confirm('¿Eliminar esta calificación? Esta acción no se puede deshacer.')) return
+    if (!puedeCapturar) return
+    if (!confirm('¿Borrar esta calificación? Esta acción no se puede deshacer.')) return
     await supabase.from('calificacion').delete().eq('id_calificacion', id)
     cargarDatos()
   }
@@ -391,9 +444,12 @@ export default function Calificaciones() {
           <div>
             <h1 className="text-4xl font-black text-slate-900 tracking-tight">Calificaciones</h1>
             <p className="text-slate-500 font-bold text-base mt-1">
-              Captura y consulta por bimestre
+              {puedeCapturar ? 'Captura y consulta por bimestre' : 'Consulta por bimestre'}
               <span className="text-emerald-600 mx-2">•</span>
               Ciclo 2025–2026
+              {(esEstudiante || esPadre) && (
+                <span className="text-slate-400 ml-2">(Solo lectura)</span>
+              )}
             </p>
           </div>
           <div className="flex items-center gap-2 px-4 py-2 rounded-2xl border border-emerald-100 bg-emerald-50">
@@ -440,7 +496,7 @@ export default function Calificaciones() {
           })}
         </div>
 
-        {/* ── FORMULARIO CAPTURA ── */}
+        {/* ── FORMULARIO CAPTURA (solo roles con permiso) ── */}
         {puedeCapturar && (
           <div className="panel-card">
             <div className="panel-header">
@@ -483,7 +539,7 @@ export default function Calificaciones() {
                       <option value="">Selecciona un alumno...</option>
                       {alumnosFiltrados.map(a => (
                         <option key={a.id_alumno} value={a.id_alumno}>
-                          {a.nombre} {a.apellido}{a.grupo?.nombre_grupo ? ` — ${a.grupo.nombre_grupo}` : ''}
+                          [{a.id_alumno}] {a.nombre} {a.apellido}{a.grupo?.nombre_grupo ? ` — ${a.grupo.nombre_grupo}` : ''}
                         </option>
                       ))}
                     </select>
@@ -505,33 +561,41 @@ export default function Calificaciones() {
 
                   <div>
                     <label className="block text-xs font-black uppercase tracking-widest text-slate-400 mb-1.5">
-                      Calificación (0 – 10) <span className="text-red-400">*</span>
+                      Calificación <span className="text-red-400">*</span>
                     </label>
-                    <input
-                      type="number"
-                      min="0" max="10" step="0.1"
-                      placeholder="Ej. 8.5"
-                      value={calificacion}
-                      onChange={e => setCalificacion(e.target.value)}
-                      className={inputClass}
-                    />
-                    {calificacion !== '' && !isNaN(Number(calificacion)) && (
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      {[6, 7, 8, 9, 10].map(n => {
+                        const selected = calificacion === String(n)
+                        const color = n >= 8 ? { bg: '#ecfdf5', border: '#a7f3d0', text: '#059669', activeBg: '#059669' }
+                          : n >= 7 ? { bg: '#fffbeb', border: '#fde68a', text: '#d97706', activeBg: '#d97706' }
+                          : { bg: '#fff7ed', border: '#fed7aa', text: '#ea580c', activeBg: '#ea580c' }
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setCalificacion(String(n))}
                             style={{
-                              width: `${Math.min(Number(calificacion) * 10, 100)}%`,
-                              background: Number(calificacion) >= 8 ? '#10b981' : Number(calificacion) >= 6 ? '#f59e0b' : '#ef4444'
+                              flex: 1, padding: '0.75rem 0', borderRadius: '1rem',
+                              fontSize: '1.25rem', fontWeight: 900, cursor: 'pointer',
+                              transition: 'all 0.2s',
+                              background: selected ? color.activeBg : color.bg,
+                              color: selected ? 'white' : color.text,
+                              border: `2px solid ${selected ? color.activeBg : color.border}`,
+                              transform: selected ? 'scale(1.08)' : 'scale(1)',
+                              boxShadow: selected ? `0 4px 12px ${color.activeBg}40` : 'none',
                             }}
-                          />
-                        </div>
-                        <span className="text-xs font-black" style={{
-                          color: Number(calificacion) >= 8 ? '#059669' : Number(calificacion) >= 6 ? '#d97706' : '#dc2626'
-                        }}>
-                          {Number(calificacion) >= 8 ? 'Excelente' : Number(calificacion) >= 6 ? 'Aprobado' : 'Reprobado'}
-                        </span>
-                      </div>
+                          >
+                            {n}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    {calificacion && (
+                      <p className="mt-2 text-xs font-black text-center" style={{
+                        color: Number(calificacion) >= 8 ? '#059669' : Number(calificacion) >= 7 ? '#d97706' : '#ea580c'
+                      }}>
+                        {Number(calificacion) >= 8 ? 'Excelente' : Number(calificacion) >= 7 ? 'Aprobado' : 'En riesgo'}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -565,7 +629,7 @@ export default function Calificaciones() {
           <div className="panel-header">
             <div className="panel-title">
               <div className="panel-title-bar" />
-              Historial de Calificaciones
+              {esEstudiante ? 'Mis Calificaciones' : esPadre ? 'Calificaciones de mi hijo/a' : 'Historial de Calificaciones'}
             </div>
             <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
               {calFiltradas.length} registros
@@ -586,8 +650,8 @@ export default function Calificaciones() {
                   <p className="text-[10px] font-black text-emerald-400 uppercase tracking-widest mt-0.5">Aprobados</p>
                 </div>
                 <div className="stat-chip">
-                  <p className="text-2xl font-black text-red-500">{reprobados}</p>
-                  <p className="text-[10px] font-black text-red-400 uppercase tracking-widest mt-0.5">Reprobados</p>
+                  <p className="text-2xl font-black text-orange-500">{enRiesgo}</p>
+                  <p className="text-[10px] font-black text-orange-400 uppercase tracking-widest mt-0.5">En Riesgo</p>
                 </div>
                 <div className="stat-chip">
                   <p className="text-2xl font-black text-slate-800">{calificaciones.length}</p>
@@ -625,6 +689,7 @@ export default function Calificaciones() {
               <table>
                 <thead>
                   <tr>
+                    <th>Matrícula</th>
                     <th>Alumno</th>
                     <th>Materia</th>
                     <th>Bimestre</th>
@@ -635,12 +700,12 @@ export default function Calificaciones() {
                 <tbody>
                   {calPagina.length === 0 ? (
                     <tr>
-                      <td colSpan={puedeCapturar ? 5 : 4} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
+                      <td colSpan={puedeCapturar ? 6 : 5} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
                         <div>
                           <p style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📋</p>
                           <p style={{ fontWeight: 700, fontSize: '0.875rem' }}>Sin calificaciones registradas</p>
                           <p style={{ fontSize: '0.75rem', marginTop: '0.25rem' }}>
-                            {busqueda || filtroBimestre ? 'Intenta con otro filtro' : 'Agrega la primera calificación arriba'}
+                            {busqueda || filtroBimestre ? 'Intenta con otro filtro' : puedeCapturar ? 'Agrega la primera calificación arriba' : 'No hay calificaciones disponibles'}
                           </p>
                         </div>
                       </td>
@@ -650,6 +715,11 @@ export default function Calificaciones() {
                       const { bg, text, label } = colorCal(c.calificacion)
                       return (
                         <tr key={c.id_calificacion}>
+                          <td>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', background: '#f1f5f9', padding: '0.2rem 0.5rem', borderRadius: '0.4rem' }}>
+                              {c.id_alumno}
+                            </span>
+                          </td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                               <div className="avatar-mini">
@@ -701,7 +771,7 @@ export default function Calificaciones() {
                                 onMouseOver={e => e.target.style.background = '#fee2e2'}
                                 onMouseOut={e => e.target.style.background = '#fef2f2'}
                               >
-                                Eliminar
+                                Borrar
                               </button>
                             </td>
                           )}
